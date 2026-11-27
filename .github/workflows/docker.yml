@@ -1,14 +1,29 @@
-name: Build e pubblica immagine Docker
+name: Build e pubblica immagine Docker (argo-test)
 
 on:
   push:
     branches: [main]
     tags: ["v*"]
+    # Ricostruisce solo se cambia qualcosa che finisce nell'immagine
+    paths:
+      - Dockerfile
+      - package.json
+      - test.js
+      - .github/workflows/docker-publish.yml
   workflow_dispatch:
+    inputs:
+      no_cache:
+        description: "Ignora la cache (per riscaricare l'ultima versione di portaleargo-api da GitHub)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   packages: write
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   REGISTRY: ghcr.io
@@ -30,10 +45,6 @@ jobs:
       - name: Buildx
         uses: docker/setup-buildx-action@v3
 
-      # Servono solo per build arm64 (vedi "platforms" sotto)
-      - name: QEMU
-        uses: docker/setup-qemu-action@v3
-
       - name: Metadati e tag (il nome immagine viene reso minuscolo)
         id: meta
         uses: docker/metadata-action@v5
@@ -49,10 +60,15 @@ jobs:
         with:
           context: .
           push: true
-          # ZimaOS su PC/mini-PC x86: amd64. Per ZimaBoard ARM o Raspberry usa:
-          # platforms: linux/amd64,linux/arm64   (la build diventa molto piu' lenta)
+          # Solo amd64: il progetto non ha dipendenze native, quindi per
+          # ARM (ZimaBoard/Raspberry) basta aggiungere linux/arm64 e
+          # riabilitare lo step QEMU (docker/setup-qemu-action@v3).
           platforms: linux/amd64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # package.json punta a github:dtrombett/portaleargo-api senza versione
+          # fissa: con la cache il layer "npm install" non si aggiorna da solo.
+          # Usa "Run workflow" con no_cache per forzare l'aggiornamento.
+          no-cache: ${{ inputs.no_cache == true }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
