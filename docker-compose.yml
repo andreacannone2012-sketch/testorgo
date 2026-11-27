@@ -1,0 +1,9 @@
+services:
+  argo-test:
+    build: .
+    container_name: argo-test
+    restart: "no"
+    environment:
+      SCUOLA: "SC12345"
+      UTENTE: "nome.utente"
+      PASSWORD: "la-tua-password"
