@@ -3,6 +3,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends git ca-certific
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY package.json ./
-RUN npm install --omit=dev
+RUN npm install && npm prune --omit=dev
 COPY test.js ./
 CMD ["node", "test.js"]
